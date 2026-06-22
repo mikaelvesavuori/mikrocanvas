@@ -10,7 +10,7 @@ describe("launch readiness assets", () => {
       version?: string;
     };
 
-    expect(packageJson.version).toBe("1.0.2");
+    expect(packageJson.version).toBe("1.0.3");
     expect(packageJson.repository).toBeTruthy();
     expect(packageJson.bugs).toBeTruthy();
     expect(packageJson.homepage).toContain("mikrocanvas");
@@ -73,7 +73,9 @@ describe("launch readiness assets", () => {
     expect(app).toContain("openCommandPalette");
     expect(html).toContain('aria-label="History and zoom controls"');
     expect(html).toContain('aria-label="Command palette"');
+    expect(html).toContain('aria-label="Diagram drawing surface"');
     expect(html).toContain('aria-label="Publish snapshot link"');
+    expect(html).not.toContain("<title>Diagram drawing surface</title>");
     expect(html).toContain("viewport-fit=cover");
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("#icon-grid");
@@ -81,9 +83,10 @@ describe("launch readiness assets", () => {
     expect(html.indexOf('id="redo-btn"')).toBeGreaterThan(html.indexOf('class="zoom-cluster"'));
     expect(html.indexOf('id="grid-toggle-btn"')).toBeGreaterThan(html.indexOf('id="redo-btn"'));
 
-    for (const tool of ["select", "hand", "sticky", "text", "arrow", "draw", "comment"]) {
+    for (const tool of ["select", "hand", "sticky", "text", "arrow", "line", "draw", "comment"]) {
       expect(html).toContain(`data-tool="${tool}"`);
     }
+    expect(html).toContain("#icon-line");
 
     expect(html).toContain("data-shape-menu");
     expect(html).toContain("data-shape-options");
@@ -147,6 +150,8 @@ describe("launch readiness assets", () => {
     expect(css).toContain("--safe-bottom: env(safe-area-inset-bottom, 0px)");
     expect(css).toContain("height: 100dvh");
     expect(css).toContain('.canvas-stage[data-grid="hidden"]');
+    expect(css).toContain(".canvas-stage.is-viewport-moving");
+    expect(css).toContain(".canvas-stage.is-viewport-moving [filter]");
     expect(css).toContain(".action-cluster");
     expect(css).toContain(".persistence-status");
     expect(css).toContain("overflow-x: auto");
@@ -156,6 +161,7 @@ describe("launch readiness assets", () => {
     expect(css).toContain("transform: translate(-50%, 0)");
     expect(css).toContain(':root[data-theme="dark"] .element-text.is-free-text.is-bare-text');
     expect(css).toContain(".inline-editor");
+    expect(css).toContain("z-index: 10");
     expect(css).toContain("user-select: none");
     expect(css).toContain("-webkit-user-select: none");
     expect(css).toContain("border: 2px solid transparent");
@@ -188,7 +194,15 @@ describe("launch readiness assets", () => {
     expect(html).toContain('aria-label="Fill color"');
     expect(html).toContain('aria-label="Bold"');
     expect(html).toContain('aria-label="Italic"');
+    expect(html).toContain('aria-label="Align left"');
+    expect(html).toContain('aria-label="Align center"');
+    expect(html).toContain('aria-label="Align right"');
     expect(html).toContain('aria-label="Arrow style"');
+    expect(html).toContain('data-line-style="dashed"');
+    expect(html).toContain('data-color="#ede9fe"');
+    expect(html).toContain('data-color="#fce7f3"');
+    expect(html).toContain('data-color="#ccfbf1"');
+    expect(html).toContain('data-color="#fed7aa"');
     expect(html).toContain('aria-label="Arrange"');
     expect(html).toContain("M12 20.5a8.5");
     expect(html).toContain('stroke="none"');

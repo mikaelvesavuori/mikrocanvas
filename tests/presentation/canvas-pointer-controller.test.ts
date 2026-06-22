@@ -232,6 +232,50 @@ describe("canvas pointer controller", () => {
     expect(getSelectedIds()).toEqual(new Set([arrow?.id]));
   });
 
+  it("creates straight line objects without arrowheads", async () => {
+    const board = Board.create("Line creation test", "2026-01-01T00:00:00.000Z");
+    const { boardService, controller, getSelectedIds } = createPointerController({
+      arrowRoute: "elbow",
+      board,
+      tool: "line",
+    });
+
+    controller.handlePointerDown(pointerEvent({ x: 100, y: 120 }));
+    controller.handlePointerMove(pointerEvent({ x: 260, y: 120 }));
+    controller.handlePointerUp(pointerEvent({ x: 260, y: 120 }));
+    await Promise.resolve();
+
+    const line = boardService.board.elements[0];
+    expect(line).toMatchObject({
+      type: "arrow",
+      arrowHead: "none",
+      route: "straight",
+      start: { x: 100, y: 120 },
+      end: { x: 260, y: 120 },
+    });
+    expect(getSelectedIds()).toEqual(new Set([line?.id]));
+  });
+
+  it("creates a horizontal fallback line when clicking without dragging", async () => {
+    const board = Board.create("Line click creation test", "2026-01-01T00:00:00.000Z");
+    const { boardService, controller } = createPointerController({
+      board,
+      tool: "line",
+    });
+
+    controller.handlePointerDown(pointerEvent({ x: 100, y: 120 }));
+    controller.handlePointerUp(pointerEvent({ x: 101, y: 121 }));
+    await Promise.resolve();
+
+    expect(boardService.board.elements[0]).toMatchObject({
+      type: "arrow",
+      arrowHead: "none",
+      route: "straight",
+      start: { x: 100, y: 120 },
+      end: { x: 280, y: 120 },
+    });
+  });
+
   it("selects locked elements without moving them", async () => {
     const locked = {
       ...commandService.createElement("rectangle", { x: 40, y: 40 }, { id: "locked" }),

@@ -18,6 +18,31 @@ class TestBoardService {
   }
 }
 
+class TestClassList {
+  private readonly names = new Set<string>();
+
+  add(name: string) {
+    this.names.add(name);
+  }
+
+  remove(name: string) {
+    this.names.delete(name);
+  }
+
+  contains(name: string) {
+    return this.names.has(name);
+  }
+}
+
+class TestStage {
+  classList = new TestClassList();
+  setPointerCapture = vi.fn();
+
+  getBoundingClientRect() {
+    return { left: 0, top: 0, width: 400, height: 300 };
+  }
+}
+
 const commandService = new DiagramCommandService();
 const geometry: GeometryContext = {
   getElementBounds: (element) => commandService.getElementBounds(element),
@@ -34,18 +59,33 @@ function touchEvent(id: number, point: { x: number; y: number }): PointerEvent {
   } as unknown as PointerEvent;
 }
 
+function wheelEvent(options: Partial<WheelEvent> = {}): WheelEvent {
+  return {
+    clientX: 200,
+    clientY: 150,
+    ctrlKey: false,
+    deltaX: 0,
+    deltaY: 0,
+    metaKey: false,
+    preventDefault: vi.fn(),
+    ...options,
+  } as unknown as WheelEvent;
+}
+
 describe("viewport controller", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("ignores single-touch pointers so canvas interactions can handle them", async () => {
     const board = {
       ...Board.create("Single touch viewport", "2026-01-01T00:00:00.000Z"),
       viewport: { x: 0, y: 0, zoom: 1 },
     };
     const boardService = new TestBoardService(board);
+    const stage = new TestStage();
     const controller = new ViewportController({
-      stage: {
-        getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
-        setPointerCapture: vi.fn(),
-      } as unknown as HTMLElement,
+      stage: stage as unknown as HTMLElement,
       boardService: boardService as unknown as BoardService,
       commandService,
       geometry,
@@ -66,10 +106,7 @@ describe("viewport controller", () => {
       viewport: { x: 0, y: 0, zoom: 1 },
     };
     const boardService = new TestBoardService(board);
-    const stage = {
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
-      setPointerCapture: vi.fn(),
-    };
+    const stage = new TestStage();
     const controller = new ViewportController({
       stage: stage as unknown as HTMLElement,
       boardService: boardService as unknown as BoardService,
@@ -92,11 +129,80 @@ describe("viewport controller", () => {
       zoom: 1.5,
     });
     expect(boardService.options.at(-1)).toMatchObject({ history: false, persist: false });
+    expect(stage.classList.contains("is-viewport-moving")).toBe(true);
 
     expect(controller.handlePointerUp(touchEvent(1, { x: 100, y: 100 }))).toBe(true);
     expect(controller.handlePointerUp(touchEvent(2, { x: 250, y: 100 }))).toBe(true);
     await Promise.resolve();
 
     expect(boardService.options.at(-1)).toMatchObject({ history: false, persist: true });
+    expect(stage.classList.contains("is-viewport-moving")).toBe(false);
+  });
+
+  it("defers wheel viewport persistence until zooming settles", () => {
+    vi.useFakeTimers();
+    const board = {
+      ...Board.create("Wheel viewport", "2026-01-01T00:00:00.000Z"),
+      viewport: { x: 0, y: 0, zoom: 1 },
+    };
+    const boardService = new TestBoardService(board);
+    const stage = new TestStage();
+    const controller = new ViewportController({
+      stage: stage as unknown as HTMLElement,
+      boardService: boardService as unknown as BoardService,
+      commandService,
+      geometry,
+      getBoard: () => boardService.board,
+    });
+
+    const firstWheel = wheelEvent({ ctrlKey: true, deltaY: -24 });
+    controller.handleWheel(firstWheel);
+    expect(boardService.options).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(boardService.options).toHaveLength(1);
+    vi.advanceTimersByTime(90);
+    controller.handleWheel(wheelEvent({ ctrlKey: true, deltaY: -24 }));
+    expect(boardService.options).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+
+    expect(firstWheel.preventDefault).toHaveBeenCalled();
+    expect(boardService.board.viewport.zoom).toBeGreaterThan(1);
+    expect(boardService.options).toHaveLength(2);
+    expect(boardService.options.every((option) => option.persist === false)).toBe(true);
+    expect(stage.classList.contains("is-viewport-moving")).toBe(true);
+
+    vi.advanceTimersByTime(178);
+    expect(boardService.options).toHaveLength(2);
+    expect(stage.classList.contains("is-viewport-moving")).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    expect(boardService.options.at(-1)).toMatchObject({ history: false, persist: true });
+    expect(stage.classList.contains("is-viewport-moving")).toBe(false);
+  });
+
+  it("batches wheel viewport updates to one frame", () => {
+    vi.useFakeTimers();
+    const board = {
+      ...Board.create("Wheel batch viewport", "2026-01-01T00:00:00.000Z"),
+      viewport: { x: 0, y: 0, zoom: 1 },
+    };
+    const boardService = new TestBoardService(board);
+    const controller = new ViewportController({
+      stage: new TestStage() as unknown as HTMLElement,
+      boardService: boardService as unknown as BoardService,
+      commandService,
+      geometry,
+      getBoard: () => boardService.board,
+    });
+
+    controller.handleWheel(wheelEvent({ ctrlKey: true, deltaY: -24 }));
+    controller.handleWheel(wheelEvent({ ctrlKey: true, deltaY: -24 }));
+
+    expect(boardService.options).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+
+    expect(boardService.options).toHaveLength(1);
+    expect(boardService.options[0]).toMatchObject({ history: false, persist: false });
+    expect(boardService.board.viewport.zoom).toBeGreaterThan(1.2);
   });
 });

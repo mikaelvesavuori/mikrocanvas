@@ -14,7 +14,7 @@ describe("inspector controls", () => {
       fill: true,
       stroke: true,
       textStyle: true,
-      lineStyle: false,
+      lineStyle: true,
       arrowRoute: false,
       arrowHead: false,
       lock: true,

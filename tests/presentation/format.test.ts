@@ -1,5 +1,7 @@
 import {
   colorInputValue,
+  cssJustifyContent,
+  cssTextAlign,
   escapeAttr,
   escapeHtml,
   filenameBase,
@@ -18,6 +20,23 @@ describe("presentation formatting", () => {
     expect(shouldPaint("#fde68a")).toBe(true);
     expect(shouldPaint("transparent")).toBe(false);
     expect(shouldPaint("none")).toBe(false);
+  });
+
+  it("maps text alignment to SVG and canvas layout values", () => {
+    const style = {
+      fill: "transparent",
+      stroke: "transparent",
+      text: "#111827",
+      strokeWidth: 1,
+      strokeStyle: "solid",
+      fontSize: 16,
+      fontWeight: "normal",
+      fontStyle: "normal",
+      textAlign: "right",
+    } as const;
+
+    expect(cssTextAlign(style)).toBe("right");
+    expect(cssJustifyContent(style)).toBe("flex-end");
   });
 
   it("escapes HTML text and attributes", () => {

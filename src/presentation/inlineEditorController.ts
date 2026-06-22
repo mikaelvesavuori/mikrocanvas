@@ -8,7 +8,7 @@ import type {
 import { clamp } from "../shared/index.js";
 import { arrowLabelRect } from "./canvasGeometry.js";
 import { elements } from "./dom.js";
-import { cssFontStyle, cssFontWeight, hasText, shouldPaint } from "./format.js";
+import { cssFontStyle, cssFontWeight, cssTextAlign, hasText, shouldPaint } from "./format.js";
 
 type InlineEditorControllerOptions = {
   getBoard: () => DiagramBoard | null;
@@ -40,27 +40,31 @@ export class InlineEditorController {
 
     this.editingElementId = id;
     this.options.selectOnly(id);
-    const box = this.editorBoxForElement(element, board);
     elements.inlineEditor.value = element.text;
-    elements.inlineEditor.style.left = `${box.x}px`;
-    elements.inlineEditor.style.top = `${box.y}px`;
-    elements.inlineEditor.style.width = `${box.width}px`;
-    elements.inlineEditor.style.height = `${box.height}px`;
-    elements.inlineEditor.style.fontSize = `${clamp(element.style.fontSize * board.viewport.zoom, 13, 32)}px`;
-    elements.inlineEditor.style.fontWeight = String(
-      cssFontWeight(element.style, element.type === "comment" ? 500 : 650),
-    );
-    elements.inlineEditor.style.fontStyle = cssFontStyle(element.style);
-    elements.inlineEditor.style.color = editorTextColor(element);
-    this.applyTextPlacement(element);
     elements.inlineEditor.classList.add("is-open");
-    this.centerEditorText();
+    this.placeEditor(element, board);
     this.options.render();
     this.focus(id);
     window.requestAnimationFrame(() => {
-      this.centerEditorText();
+      this.sync();
       this.focus(id);
     });
+  }
+
+  sync() {
+    if (!this.editingElementId) {
+      return;
+    }
+
+    const board = this.options.getBoard();
+    const element = board?.elements.find((entry) => entry.id === this.editingElementId);
+    if (!board || !element || !hasText(element) || element.locked) {
+      this.editingElementId = null;
+      elements.inlineEditor.classList.remove("is-open");
+      return;
+    }
+
+    this.placeEditor(element, board);
   }
 
   close(save: boolean) {
@@ -137,10 +141,26 @@ export class InlineEditorController {
     };
   }
 
+  private placeEditor(element: DiagramElement, board: DiagramBoard) {
+    const box = this.editorBoxForElement(element, board);
+    elements.inlineEditor.style.left = `${box.x}px`;
+    elements.inlineEditor.style.top = `${box.y}px`;
+    elements.inlineEditor.style.width = `${box.width}px`;
+    elements.inlineEditor.style.height = `${box.height}px`;
+    elements.inlineEditor.style.fontSize = `${clamp(element.style.fontSize * board.viewport.zoom, 13, 32)}px`;
+    elements.inlineEditor.style.fontWeight = String(
+      cssFontWeight(element.style, element.type === "comment" ? 500 : 650),
+    );
+    elements.inlineEditor.style.fontStyle = cssFontStyle(element.style);
+    elements.inlineEditor.style.color = editorTextColor(element);
+    this.applyTextPlacement(element);
+    this.centerEditorText();
+  }
+
   private applyTextPlacement(element: DiagramElement) {
     this.editorPlacement = shouldCenterEditorText(element) ? "center" : "start";
     this.editorHorizontalPadding = element.type === "arrow" ? 4 : 10;
-    elements.inlineEditor.style.textAlign = this.editorPlacement === "center" ? "center" : "left";
+    elements.inlineEditor.style.textAlign = cssTextAlign(element.style);
     elements.inlineEditor.style.padding = `10px ${this.editorHorizontalPadding}px`;
   }
 

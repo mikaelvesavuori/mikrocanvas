@@ -29,6 +29,15 @@
       <symbol id="icon-text" viewBox="0 0 24 24">
         <path d="M5 6V4h14v2M12 4v16m-4 0h8" stroke-linecap="round" stroke-linejoin="round" />
       </symbol>
+      <symbol id="icon-align-left" viewBox="0 0 24 24">
+        <path d="M5 6h14M5 10h10M5 14h14M5 18h8" stroke-linecap="round" />
+      </symbol>
+      <symbol id="icon-align-center" viewBox="0 0 24 24">
+        <path d="M5 6h14M7 10h10M5 14h14M8 18h8" stroke-linecap="round" />
+      </symbol>
+      <symbol id="icon-align-right" viewBox="0 0 24 24">
+        <path d="M5 6h14M9 10h10M5 14h14M11 18h8" stroke-linecap="round" />
+      </symbol>
       <symbol id="icon-rectangle" viewBox="0 0 24 24">
         <path d="M5 6h14v12H5z" stroke-linejoin="round" />
       </symbol>
@@ -68,6 +77,9 @@
       </symbol>
       <symbol id="icon-arrow" viewBox="0 0 24 24">
         <path d="M4 12h15m0 0-5-5m5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="icon-line" viewBox="0 0 24 24">
+        <path d="M5 19 19 5" stroke-linecap="round" />
       </symbol>
       <symbol id="icon-arrow-style" viewBox="0 0 24 24">
         <path d="M5 12h14m0 0-4-4m4 4-4 4" stroke-linecap="round" stroke-linejoin="round" />
@@ -197,7 +209,6 @@
 
       <main id="canvas-stage" class="canvas-stage" aria-label="Diagram canvas">
         <svg id="canvas-svg" class="canvas-svg" aria-label="Diagram drawing surface">
-          <title>Diagram drawing surface</title>
           <defs>
             <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.12" />
@@ -232,6 +243,9 @@
         </details>
         <button class="tool-button" data-tool="arrow" type="button" title="Arrow (A)" aria-label="Arrow">
           <svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg>
+        </button>
+        <button class="tool-button" data-tool="line" type="button" title="Line (L)" aria-label="Line">
+          <svg class="icon" aria-hidden="true"><use href="#icon-line"></use></svg>
         </button>
         <button class="tool-button" data-tool="draw" type="button" title="Pen (P)" aria-label="Pen">
           <svg class="icon" aria-hidden="true"><use href="#icon-pen"></use></svg>
@@ -281,6 +295,10 @@
               <button class="swatch" data-style-kind="fill" data-color="#dbeafe" style="--swatch: #dbeafe" type="button" title="Blue fill"></button>
               <button class="swatch" data-style-kind="fill" data-color="#d1fae5" style="--swatch: #d1fae5" type="button" title="Mint fill"></button>
               <button class="swatch" data-style-kind="fill" data-color="#ffe4e6" style="--swatch: #ffe4e6" type="button" title="Rose fill"></button>
+              <button class="swatch" data-style-kind="fill" data-color="#ede9fe" style="--swatch: #ede9fe" type="button" title="Lavender fill"></button>
+              <button class="swatch" data-style-kind="fill" data-color="#fce7f3" style="--swatch: #fce7f3" type="button" title="Pink fill"></button>
+              <button class="swatch" data-style-kind="fill" data-color="#ccfbf1" style="--swatch: #ccfbf1" type="button" title="Teal fill"></button>
+              <button class="swatch" data-style-kind="fill" data-color="#fed7aa" style="--swatch: #fed7aa" type="button" title="Peach fill"></button>
               <label class="custom-color" title="Custom fill color" aria-label="Custom fill color">
                 <input id="fill-color-input" type="color" />
               </label>
@@ -299,6 +317,10 @@
               <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#2563eb" style="--swatch: #2563eb" type="button" title="Blue stroke"></button>
               <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#059669" style="--swatch: #059669" type="button" title="Green stroke"></button>
               <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#e11d48" style="--swatch: #e11d48" type="button" title="Rose stroke"></button>
+              <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#7c3aed" style="--swatch: #7c3aed" type="button" title="Lavender stroke"></button>
+              <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#db2777" style="--swatch: #db2777" type="button" title="Pink stroke"></button>
+              <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#0f766e" style="--swatch: #0f766e" type="button" title="Teal stroke"></button>
+              <button class="swatch stroke-swatch" data-style-kind="stroke" data-color="#ea580c" style="--swatch: #ea580c" type="button" title="Peach stroke"></button>
               <label class="custom-color" title="Custom stroke color" aria-label="Custom stroke color">
                 <input id="stroke-color-input" type="color" />
               </label>
@@ -337,6 +359,15 @@
               <button id="italic-text-btn" class="button icon-button text-format-button" type="button" title="Italic" aria-label="Italic" aria-pressed="false">
                 <em aria-hidden="true">I</em>
               </button>
+              <button class="button icon-button text-format-button text-align-button" data-text-align="left" type="button" title="Align left" aria-label="Align left" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-align-left"></use></svg>
+              </button>
+              <button class="button icon-button text-format-button text-align-button" data-text-align="center" type="button" title="Align center" aria-label="Align center" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-align-center"></use></svg>
+              </button>
+              <button class="button icon-button text-format-button text-align-button" data-text-align="right" type="button" title="Align right" aria-label="Align right" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#icon-align-right"></use></svg>
+              </button>
             </div>
             <div class="font-size-control" aria-label="Font size">
               <input id="font-size-input" class="font-size-input" type="number" min="10" max="64" step="1" aria-label="Font size" />
@@ -346,6 +377,9 @@
               <button class="swatch text-swatch" data-style-kind="text" data-color="#1f2937" style="--swatch: #1f2937" type="button" title="Ink text"></button>
               <button class="swatch text-swatch" data-style-kind="text" data-color="#1d4ed8" style="--swatch: #1d4ed8" type="button" title="Blue text"></button>
               <button class="swatch text-swatch" data-style-kind="text" data-color="#047857" style="--swatch: #047857" type="button" title="Green text"></button>
+              <button class="swatch text-swatch" data-style-kind="text" data-color="#6d28d9" style="--swatch: #6d28d9" type="button" title="Lavender text"></button>
+              <button class="swatch text-swatch" data-style-kind="text" data-color="#be185d" style="--swatch: #be185d" type="button" title="Pink text"></button>
+              <button class="swatch text-swatch" data-style-kind="text" data-color="#0f766e" style="--swatch: #0f766e" type="button" title="Teal text"></button>
               <label class="custom-color" title="Custom text color" aria-label="Custom text color">
                 <input id="text-color-input" type="color" />
               </label>

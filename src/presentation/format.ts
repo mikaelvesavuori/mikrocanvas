@@ -23,6 +23,22 @@ export function cssFontStyle(style: ElementStyle) {
   return style.fontStyle === "italic" ? "italic" : "normal";
 }
 
+export function cssTextAlign(style: ElementStyle) {
+  return style.textAlign === "right" || style.textAlign === "center" ? style.textAlign : "left";
+}
+
+export function cssJustifyContent(style: ElementStyle) {
+  if (style.textAlign === "right") {
+    return "flex-end";
+  }
+
+  if (style.textAlign === "center") {
+    return "center";
+  }
+
+  return "flex-start";
+}
+
 export function filenameBase(title: string) {
   return (
     title

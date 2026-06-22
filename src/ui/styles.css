@@ -314,6 +314,10 @@ h2 {
   background-image: none;
 }
 
+.canvas-stage.is-viewport-moving {
+  background-image: none;
+}
+
 .canvas-stage.is-panning,
 .canvas-stage[data-tool="hand"] {
   cursor: grab;
@@ -326,6 +330,11 @@ h2 {
 
 .canvas-stage[data-tool="draw"] {
   cursor: crosshair;
+}
+
+.canvas-stage.is-panning [filter],
+.canvas-stage.is-viewport-moving [filter] {
+  filter: none;
 }
 
 .canvas-svg {
@@ -448,14 +457,14 @@ h2 {
   height: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: var(--element-justify-content);
   padding: 12px;
   color: var(--element-text-color);
   font-size: var(--element-font-size);
   font-weight: var(--element-font-weight);
   font-style: var(--element-font-style);
   line-height: 1.22;
-  text-align: center;
+  text-align: var(--element-text-align);
   overflow: hidden;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -478,11 +487,9 @@ h2 {
 }
 
 .element-text.is-free-text {
-  justify-content: flex-start;
   align-items: flex-start;
   padding: 0;
   font-weight: 650;
-  text-align: left;
 }
 
 :root[data-theme="dark"] .element-text.is-free-text.is-bare-text {
@@ -490,16 +497,13 @@ h2 {
 }
 
 .element-text.is-comment {
-  justify-content: flex-start;
   align-items: flex-start;
   padding: 0;
   font-size: var(--element-font-size);
-  text-align: left;
 }
 
 .element-text.is-arrow-label {
   padding: 4px;
-  text-align: center;
 }
 
 .arrow-label-text-backdrop {
@@ -650,6 +654,18 @@ h2 {
 .arrange-menu {
   flex: none;
   gap: 7px;
+}
+
+.color-group {
+  width: max-content;
+  max-width: calc(100vw - 56px);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.color-group::-webkit-scrollbar {
+  display: none;
 }
 
 .color-group,
@@ -1014,7 +1030,7 @@ h2 {
 
 .inline-editor {
   position: fixed;
-  z-index: 40;
+  z-index: 10;
   display: none;
   padding: 10px;
   border: 2px solid transparent;

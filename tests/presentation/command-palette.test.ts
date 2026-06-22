@@ -77,6 +77,7 @@ describe("command palette", () => {
       "tool-sticky",
       "tool-text",
       "tool-arrow",
+      "tool-line",
       "tool-pen",
       "tool-comment",
       "new-board",

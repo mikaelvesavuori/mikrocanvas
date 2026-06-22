@@ -28,6 +28,9 @@ type TouchGesture = {
 
 export class ViewportController {
   private readonly touchPointers = new Map<number, Point>();
+  private pendingWheelViewport: Pick<DiagramViewport, "x" | "y" | "zoom"> | null = null;
+  private viewportFrame: ReturnType<typeof setTimeout> | number | null = null;
+  private viewportPersistTimer: ReturnType<typeof setTimeout> | null = null;
   private touchGesture: TouchGesture | null = null;
   private suppressTouchPointers = false;
 
@@ -40,24 +43,24 @@ export class ViewportController {
     }
 
     event.preventDefault();
+    this.markViewportMoving();
     if (event.ctrlKey || event.metaKey) {
       this.zoomAtScreenPoint(
         { x: event.clientX, y: event.clientY },
         event.deltaY > 0 ? 0.88 : 1.12,
+        { persist: false, queue: true },
       );
+      this.scheduleViewportPersist();
       return;
     }
 
-    const next = this.options.commandService.updateBoardViewport(
-      board,
-      board.viewport.x - event.deltaX,
-      board.viewport.y - event.deltaY,
-      board.viewport.zoom,
-    );
-    void this.options.boardService.replaceActiveBoard(next, {
-      history: false,
-      persist: true,
+    const viewport = this.effectiveViewport(board);
+    this.queueWheelViewport({
+      x: viewport.x - event.deltaX,
+      y: viewport.y - event.deltaY,
+      zoom: viewport.zoom,
     });
+    this.scheduleViewportPersist();
   }
 
   handlePointerDown(event: PointerEvent) {
@@ -84,6 +87,7 @@ export class ViewportController {
 
     this.touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.touchGesture && this.touchPointers.size >= 2) {
+      this.markViewportMoving();
       this.applyTouchGesture();
       event.preventDefault();
       return true;
@@ -112,9 +116,11 @@ export class ViewportController {
 
     if (handled && this.touchPointers.size === 0) {
       this.suppressTouchPointers = false;
+      this.clearViewportMoving();
       this.persistViewport();
     } else if (this.touchPointers.size === 0) {
       this.suppressTouchPointers = false;
+      this.clearViewportMoving();
     }
 
     if (handled) {
@@ -165,27 +171,90 @@ export class ViewportController {
     this.options.stage.style.backgroundPosition = `${viewport.x % size}px ${viewport.y % size}px`;
   }
 
-  private zoomAtScreenPoint(screenPoint: Point, factor: number) {
+  private zoomAtScreenPoint(
+    screenPoint: Point,
+    factor: number,
+    options: { persist?: boolean; queue?: boolean } = {},
+  ) {
     const board = this.options.getBoard();
     if (!board) {
       return;
     }
 
     const rect = this.options.stage.getBoundingClientRect();
+    const viewport = options.queue ? this.effectiveViewport(board) : board.viewport;
     const before = {
-      x: (screenPoint.x - rect.left - board.viewport.x) / board.viewport.zoom,
-      y: (screenPoint.y - rect.top - board.viewport.y) / board.viewport.zoom,
+      x: (screenPoint.x - rect.left - viewport.x) / viewport.zoom,
+      y: (screenPoint.y - rect.top - viewport.y) / viewport.zoom,
     };
-    const zoom = clamp(board.viewport.zoom * factor, minimumZoom, maximumZoom);
+    const zoom = clamp(viewport.zoom * factor, minimumZoom, maximumZoom);
     const x = screenPoint.x - rect.left - before.x * zoom;
     const y = screenPoint.y - rect.top - before.y * zoom;
+    if (options.queue) {
+      this.queueWheelViewport({ x, y, zoom });
+      return;
+    }
+
     void this.options.boardService.replaceActiveBoard(
       this.options.commandService.updateBoardViewport(board, x, y, zoom),
       {
         history: false,
-        persist: true,
+        persist: options.persist ?? true,
       },
     );
+  }
+
+  private effectiveViewport(board: DiagramBoard) {
+    return this.pendingWheelViewport ?? board.viewport;
+  }
+
+  private queueWheelViewport(viewport: Pick<DiagramViewport, "x" | "y" | "zoom">) {
+    this.pendingWheelViewport = viewport;
+    if (this.viewportFrame !== null) {
+      return;
+    }
+
+    this.viewportFrame = scheduleFrame(() => {
+      this.viewportFrame = null;
+      this.flushPendingWheelViewport();
+    });
+  }
+
+  private flushPendingWheelViewport() {
+    const viewport = this.pendingWheelViewport;
+    const board = this.options.getBoard();
+    this.pendingWheelViewport = null;
+    if (!board || !viewport) {
+      return;
+    }
+
+    void this.options.boardService.replaceActiveBoard(
+      this.options.commandService.updateBoardViewport(board, viewport.x, viewport.y, viewport.zoom),
+      {
+        history: false,
+        persist: false,
+      },
+    );
+  }
+
+  private scheduleViewportPersist() {
+    if (this.viewportPersistTimer) {
+      clearTimeout(this.viewportPersistTimer);
+    }
+
+    this.viewportPersistTimer = setTimeout(() => {
+      this.viewportPersistTimer = null;
+      this.clearViewportMoving();
+      this.persistViewport();
+    }, 180);
+  }
+
+  private markViewportMoving() {
+    this.options.stage.classList.add("is-viewport-moving");
+  }
+
+  private clearViewportMoving() {
+    this.options.stage.classList.remove("is-viewport-moving");
   }
 
   private startTouchGesture() {
@@ -235,7 +304,18 @@ export class ViewportController {
       return;
     }
 
-    void this.options.boardService.replaceActiveBoard(board, {
+    const viewport = this.pendingWheelViewport;
+    this.pendingWheelViewport = null;
+    this.viewportFrame = null;
+    const next = viewport
+      ? this.options.commandService.updateBoardViewport(
+          board,
+          viewport.x,
+          viewport.y,
+          viewport.zoom,
+        )
+      : board;
+    void this.options.boardService.replaceActiveBoard(next, {
       history: false,
       persist: true,
     });
@@ -268,4 +348,12 @@ function touchDistance(points: Point[]) {
   }
 
   return Math.hypot(second.x - first.x, second.y - first.y);
+}
+
+function scheduleFrame(callback: FrameRequestCallback) {
+  if (globalThis.requestAnimationFrame) {
+    return globalThis.requestAnimationFrame(callback);
+  }
+
+  return setTimeout(() => callback(Date.now()), 0);
 }

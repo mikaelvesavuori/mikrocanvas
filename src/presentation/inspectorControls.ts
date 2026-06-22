@@ -30,6 +30,7 @@ export function inspectorControlState(
     (element): element is ArrowElement => element.type === "arrow",
   );
   const selectedLines = selected.filter(isLineElement);
+  const strokeStyleTargets = selected.filter(hasStrokeStyleControl);
   const hasLockedSelection = selected.some(isElementLocked);
   const canMutate = selected.length > 0 && !hasLockedSelection;
   const first = selected[0];
@@ -51,7 +52,7 @@ export function inspectorControlState(
     fill: canMutate && (hasTextTarget || selected.some((element) => !isLineElement(element))),
     stroke: !hasTextTarget && hasStyleControls,
     textStyle: canMutate && (hasTextTarget || selected.some(hasTextStyleControl)),
-    lineStyle: canMutate && !hasTextTarget && selectedLines.length > 0,
+    lineStyle: canMutate && !hasTextTarget && strokeStyleTargets.length > 0,
     arrowRoute: canMutate && !hasTextTarget && selectedArrows.length > 0,
     arrowHead: canMutate && !hasTextTarget && selectedArrows.length > 0,
     lock: selected.length > 0,
@@ -75,6 +76,10 @@ function hasTextStyleControl(element: DiagramElement) {
   }
 
   return hasTextEditControl(element);
+}
+
+function hasStrokeStyleControl(element: DiagramElement) {
+  return element.type !== "draw" || element.points.length > 1;
 }
 
 function hasTextEditControl(element: DiagramElement) {

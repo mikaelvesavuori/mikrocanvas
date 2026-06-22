@@ -21,6 +21,7 @@ export type DiagramTool =
   | "sticky"
   | "text"
   | DiagramShape
+  | "line"
   | "arrow"
   | "draw"
   | "comment";
@@ -46,6 +47,7 @@ export type ElementStyle = {
   fontSize: number;
   fontWeight: "normal" | "bold";
   fontStyle: "normal" | "italic";
+  textAlign: "left" | "center" | "right";
 };
 
 export type BaseDiagramElement = {

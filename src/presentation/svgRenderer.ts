@@ -18,7 +18,15 @@ import {
   type GeometryContext,
   rectForPoints,
 } from "./canvasGeometry.js";
-import { cssFontStyle, cssFontWeight, escapeAttr, escapeHtml, shouldPaint } from "./format.js";
+import {
+  cssFontStyle,
+  cssFontWeight,
+  cssJustifyContent,
+  cssTextAlign,
+  escapeAttr,
+  escapeHtml,
+  shouldPaint,
+} from "./format.js";
 import type { Interaction } from "./interaction.js";
 import {
   pathCommandsToSvg,
@@ -68,7 +76,7 @@ export function renderElement(
   const isEditingText = context.editingElementId === element.id;
   if (element.type === "sticky") {
     return `<g class="diagram-element${selectedClass}" data-element-id="${escapeAttr(element.id)}">
-      <rect x="${element.x}" y="${element.y}" width="${element.width}" height="${element.height}" rx="8" fill="${escapeAttr(element.style.fill)}" stroke="${escapeAttr(element.style.stroke)}" stroke-width="${element.style.strokeWidth}" filter="url(#soft-shadow)" />
+      <rect x="${element.x}" y="${element.y}" width="${element.width}" height="${element.height}" rx="8" fill="${escapeAttr(element.style.fill)}" stroke="${escapeAttr(element.style.stroke)}" stroke-width="${element.style.strokeWidth}"${strokeDashAttr(element.style)} filter="url(#soft-shadow)" />
       <path d="M ${element.x + element.width - 32} ${element.y + element.height} L ${element.x + element.width} ${element.y + element.height - 32} L ${element.x + element.width} ${element.y + element.height} Z" fill="rgba(255,255,255,0.42)" />
       ${isEditingText ? "" : renderForeignText(element, element.x, element.y, element.width, element.height)}
     </g>`;
@@ -135,7 +143,7 @@ export function renderElement(
   }
 
   return `<g class="diagram-element${selectedClass}" data-element-id="${escapeAttr(element.id)}">
-    <rect x="${element.x}" y="${element.y}" width="${element.width}" height="${element.height}" rx="8" fill="${escapeAttr(element.style.fill)}" stroke="${escapeAttr(element.style.stroke)}" stroke-width="${element.style.strokeWidth}" filter="url(#soft-shadow)" />
+    <rect x="${element.x}" y="${element.y}" width="${element.width}" height="${element.height}" rx="8" fill="${escapeAttr(element.style.fill)}" stroke="${escapeAttr(element.style.stroke)}" stroke-width="${element.style.strokeWidth}"${strokeDashAttr(element.style)} filter="url(#soft-shadow)" />
     <circle cx="${element.x + 16}" cy="${element.y + 16}" r="7" fill="${escapeAttr(element.style.stroke)}" />
     ${isEditingText ? "" : renderForeignText(element, element.x + 34, element.y + 8, Math.max(42, element.width - 44), Math.max(32, element.height - 16), "is-comment")}
   </g>`;
@@ -148,10 +156,10 @@ function renderShapeGraphic(element: ShapeElement) {
   const path = pathCommandsToSvg(shapePathCommands(element.shape, element));
   const decoration = shapeDecorationPathCommands(element.shape, element);
   const decorationMarkup = decoration
-    ? `<path d="${pathCommandsToSvg(decoration)}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" />`
+    ? `<path d="${pathCommandsToSvg(decoration)}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}"${strokeDashAttr(element.style)} />`
     : "";
 
-  return `<path d="${path}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round" filter="url(#soft-shadow)" />${decorationMarkup}`;
+  return `<path d="${path}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"${strokeDashAttr(element.style)} filter="url(#soft-shadow)" />${decorationMarkup}`;
 }
 
 export function buildSvg(board: DiagramBoard, context: GeometryContext) {
@@ -173,11 +181,11 @@ export function buildSvg(board: DiagramBoard, context: GeometryContext) {
         <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.12" />
       </filter>
       <style>
-        .element-text{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:12px;color:var(--element-text-color);font-size:var(--element-font-size);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:var(--element-font-weight);font-style:var(--element-font-style);line-height:1.22;text-align:center;overflow:hidden;overflow-wrap:anywhere;box-sizing:border-box}
+        .element-text{width:100%;height:100%;display:flex;align-items:center;justify-content:var(--element-justify-content);padding:12px;color:var(--element-text-color);font-size:var(--element-font-size);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:var(--element-font-weight);font-style:var(--element-font-style);line-height:1.22;text-align:var(--element-text-align);overflow:hidden;overflow-wrap:anywhere;box-sizing:border-box}
         .element-text-content{display:-webkit-box;max-width:100%;min-width:0;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;-webkit-box-orient:vertical;-webkit-line-clamp:var(--element-line-clamp);line-clamp:var(--element-line-clamp)}
-        .is-free-text{justify-content:flex-start;align-items:flex-start;padding:0;text-align:left}
-        .is-comment{justify-content:flex-start;align-items:flex-start;padding:0;text-align:left}
-        .is-arrow-label{padding:4px;text-align:center}
+        .is-free-text{align-items:flex-start;padding:0}
+        .is-comment{align-items:flex-start;padding:0}
+        .is-arrow-label{padding:4px}
         .arrow-label-text-backdrop{box-sizing:border-box;padding:2px 6px;border-radius:6px;background:var(--arrow-label-backdrop)}
       </style>
     </defs>
@@ -208,7 +216,7 @@ function renderForeignText(
     options.textWrapperClassName ? 2 : 0,
   );
   return `<foreignObject data-element-id="${escapeAttr(element.id)}" x="${x}" y="${y}" width="${width}" height="${height}">
-    <div xmlns="${xhtmlNamespace}" data-element-id="${escapeAttr(element.id)}" class="element-text ${className}" style="--element-text-color: ${escapeAttr(element.style.text)}; --element-font-size: ${element.style.fontSize}px; --element-font-weight: ${cssFontWeight(element.style, className === "is-comment" ? 500 : 650)}; --element-font-style: ${cssFontStyle(element.style)}; --element-line-clamp: ${lineClamp};">${text}</div>
+    <div xmlns="${xhtmlNamespace}" data-element-id="${escapeAttr(element.id)}" class="element-text ${className}" style="--element-text-color: ${escapeAttr(element.style.text)}; --element-font-size: ${element.style.fontSize}px; --element-font-weight: ${cssFontWeight(element.style, className === "is-comment" ? 500 : 650)}; --element-font-style: ${cssFontStyle(element.style)}; --element-text-align: ${cssTextAlign(element.style)}; --element-justify-content: ${cssJustifyContent(element.style)}; --element-line-clamp: ${lineClamp};">${text}</div>
   </foreignObject>`;
 }
 
@@ -243,7 +251,7 @@ function renderTextBackground(
 
   const className = options.className ? ` class="${escapeAttr(options.className)}"` : "";
   const stroke = shouldPaint(element.style.stroke)
-    ? ` stroke="${escapeAttr(element.style.stroke)}" stroke-width="${element.style.strokeWidth}"`
+    ? ` stroke="${escapeAttr(element.style.stroke)}" stroke-width="${element.style.strokeWidth}"${strokeDashAttr(element.style)}`
     : "";
   return `<rect${className} x="${rect.x - paddingX}" y="${rect.y - paddingY}" width="${rect.width + paddingX * 2}" height="${rect.height + paddingY * 2}" rx="8" fill="${escapeAttr(element.style.fill)}"${stroke} />`;
 }

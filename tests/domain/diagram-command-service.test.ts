@@ -17,6 +17,7 @@ describe("DiagramCommandService", () => {
     );
     const rectangle = service.createElement("rectangle", { x: 30, y: 40 }, { id: "shape_1" });
     const arrow = service.createElement("arrow", { x: 0, y: 0 }, { id: "arrow_1" });
+    const line = service.createElement("line", { x: 5, y: 6 }, { id: "line_1" });
 
     expect(sticky).toMatchObject({
       id: "sticky_1",
@@ -26,6 +27,7 @@ describe("DiagramCommandService", () => {
       width: 180,
       height: 150,
       text: "New thought",
+      style: { textAlign: "center" },
     });
     expect(rectangle).toMatchObject({
       id: "shape_1",
@@ -33,12 +35,46 @@ describe("DiagramCommandService", () => {
       shape: "rectangle",
       width: 180,
       height: 110,
+      style: { textAlign: "center" },
     });
     expect(arrow).toMatchObject({
       id: "arrow_1",
       type: "arrow",
       arrowHead: "end",
     });
+    expect(line).toMatchObject({
+      id: "line_1",
+      type: "arrow",
+      arrowHead: "none",
+      route: "straight",
+      start: { x: 5, y: 6 },
+      end: { x: 185, y: 6 },
+      height: 1,
+    });
+  });
+
+  it("normalizes missing text alignment on older board data", () => {
+    const text = {
+      ...service.createElement("text", { x: 0, y: 0 }, { id: "text" }),
+      style: {
+        ...service.createElement("text", { x: 0, y: 0 }).style,
+        textAlign: undefined,
+      },
+    } as unknown as DiagramElement;
+    const shape = {
+      ...service.createElement("rectangle", { x: 120, y: 0 }, { id: "shape" }),
+      style: {
+        ...service.createElement("rectangle", { x: 120, y: 0 }).style,
+        textAlign: undefined,
+      },
+    } as unknown as DiagramElement;
+    const normalized = service.normalizeBoard({
+      ...Board.create("Legacy align"),
+      elements: [text, shape],
+    });
+
+    expect(normalized.elements[0]?.style.textAlign).toBe("left");
+    expect(normalized.elements[1]?.style.textAlign).toBe("center");
   });
 
   it("creates extended diagram shape variants", () => {

@@ -30,6 +30,7 @@ const toolShortcuts: Record<string, DiagramTool> = {
   t: "text",
   ...shapeShortcuts(),
   a: "arrow",
+  l: "line",
   p: "draw",
   c: "comment",
 };

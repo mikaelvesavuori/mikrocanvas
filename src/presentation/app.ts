@@ -18,6 +18,7 @@ import type {
 } from "../interfaces/index.js";
 import { isShapeTool, type ShapeTool } from "../shared/index.js";
 import { bindAppEvents } from "./appEventBindings.js";
+import { boardIdToShareId, shareIdToBoardId } from "./boardShareLinks.js";
 import { createBoardListClickHandler } from "./boardListController.js";
 import { renderBoardListItems } from "./boardListView.js";
 import {
@@ -25,6 +26,7 @@ import {
   endpointForArrowOnBoard as resolveEndpointForArrowOnBoard,
 } from "./canvasGeometry.js";
 import { CanvasPointerController } from "./canvasPointerController.js";
+import { boardLayerRenderKey } from "./canvasRenderKey.js";
 import { ClipboardController } from "./clipboardController.js";
 import { exportJson, exportPng, exportSvg } from "./boardFiles.js";
 import { CommandPalette } from "./commandPalette.js";
@@ -36,7 +38,6 @@ import { hasText } from "./format.js";
 import { InlineEditorController } from "./inlineEditorController.js";
 import { renderInspector } from "./inspectorView.js";
 import { createKeyboardHandler, createKeyboardKeyupHandler } from "./keyboardController.js";
-import { boardIdToShareId, shareIdToBoardId } from "./boardShareLinks.js";
 import {
   isElementLocked,
   mutableSelectedElements,
@@ -72,6 +73,7 @@ let selectedTextTargetId: string | null = null;
 let runtimeConfig = createDefaultRuntimeConfig();
 let boardSnapshotRepository: BoardSnapshotRepository | null = null;
 let lastPersistenceError = "";
+let renderedLayerKey = "";
 let toastTimer = 0;
 let spacePressed = false;
 const inlineEditor = new InlineEditorController({
@@ -340,6 +342,8 @@ function renderBoard(board: DiagramBoard | null) {
     elements.canvasStage.dataset.grid = "visible";
     elements.worldLayer.innerHTML = "";
     elements.overlayLayer.innerHTML = "";
+    renderedLayerKey = "";
+    inlineEditor.sync();
     return;
   }
 
@@ -354,13 +358,22 @@ function renderBoard(board: DiagramBoard | null) {
     selectedIds,
     textTargetId: selectedTextTargetId,
   };
-  elements.worldLayer.innerHTML = renderWorldLayer(board, canvasPointer.interaction, renderContext);
-  elements.overlayLayer.innerHTML = renderOverlayLayer(
-    board,
-    canvasPointer.interaction,
-    renderContext,
-  );
+  const layerKey = boardLayerRenderKey(board, canvasPointer.interaction, renderContext);
+  if (layerKey !== renderedLayerKey) {
+    elements.worldLayer.innerHTML = renderWorldLayer(
+      board,
+      canvasPointer.interaction,
+      renderContext,
+    );
+    elements.overlayLayer.innerHTML = renderOverlayLayer(
+      board,
+      canvasPointer.interaction,
+      renderContext,
+    );
+    renderedLayerKey = layerKey;
+  }
   viewportController.updateGrid(board.viewport);
+  inlineEditor.sync();
 }
 
 function renderBoardList() {
@@ -526,6 +539,11 @@ function applyColorPatch(kind: string, color: string) {
 
   if (kind === "text") {
     applyStylePatch({ text: color });
+    return;
+  }
+
+  if (kind === "textAlign" && isTextAlign(color)) {
+    applyStylePatch({ textAlign: color });
   }
 }
 
@@ -608,20 +626,17 @@ function applyLineStyle(strokeStyle: DiagramElement["style"]["strokeStyle"]) {
     return;
   }
 
-  const selectedLines = board.elements.filter(
-    (element) =>
-      selectedIds.has(element.id) &&
-      (element.type === "arrow" || element.type === "draw") &&
-      !isElementLocked(element),
+  const selectedElements = board.elements.filter(
+    (element) => selectedIds.has(element.id) && !isElementLocked(element),
   );
-  if (selectedLines.length === 0) {
+  if (selectedElements.length === 0) {
     return;
   }
 
   void boardService.replaceActiveBoard(
     commandService.updateElements(
       board,
-      selectedLines.map((element) => ({
+      selectedElements.map((element) => ({
         id: element.id,
         patch: {
           style: {
@@ -809,6 +824,10 @@ function persistenceLabel(status: DiagramAppState["persistence"]["status"]): str
   }
 
   return "Local";
+}
+
+function isTextAlign(value: string): value is DiagramElement["style"]["textAlign"] {
+  return value === "left" || value === "center" || value === "right";
 }
 
 async function publishBoardSnapshot() {

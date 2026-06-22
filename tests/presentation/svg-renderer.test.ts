@@ -107,6 +107,26 @@ describe("svg renderer", () => {
     expect(renderElement(board, octagonShape, geometry)).toContain("<path");
   });
 
+  it("renders dashed outlines and text alignment for objects", () => {
+    const board = Board.create("Object style render", "2026-01-01T00:00:00.000Z");
+    const shape = commandService.createElement(
+      "rectangle",
+      { x: 0, y: 0 },
+      {
+        style: {
+          strokeStyle: "dashed",
+          textAlign: "right",
+        },
+        text: "Aligned",
+      },
+    );
+    const markup = renderElement(board, shape, geometry);
+
+    expect(markup).toContain('stroke-dasharray="12 10"');
+    expect(markup).toContain("--element-text-align: right");
+    expect(markup).toContain("--element-justify-content: flex-end");
+  });
+
   it("renders configurable arrowheads", () => {
     const defaultArrow = arrowWithHead();
     const noHeadArrow = arrowWithHead("none");

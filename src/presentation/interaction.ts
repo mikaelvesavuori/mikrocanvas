@@ -2,6 +2,7 @@ import type {
   ArrowAnchor,
   ArrowElement,
   DiagramBoard,
+  DiagramTool,
   DiagramViewport,
   Point,
   Rect,
@@ -69,6 +70,7 @@ export type Interaction =
       startWorld: Point;
       currentWorld: Point;
       draft: ArrowElement;
+      tool: Extract<DiagramTool, "arrow" | "line">;
       snapTarget?: ConnectionTarget;
     }
   | {

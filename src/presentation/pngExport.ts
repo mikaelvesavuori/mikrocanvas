@@ -17,7 +17,7 @@ import {
   type GeometryContext,
   pointToward,
 } from "./canvasGeometry.js";
-import { cssFontStyle, cssFontWeight, shouldPaint } from "./format.js";
+import { cssFontStyle, cssFontWeight, cssTextAlign, shouldPaint } from "./format.js";
 import {
   shapeDecorationPathCommands,
   shapePathCommands,
@@ -88,7 +88,7 @@ function drawElementToCanvas(
     context.fill();
     context.restore();
     drawCanvasText(context, element.text, element, element.style, {
-      align: "center",
+      align: cssTextAlign(element.style),
       padding: 12,
       vertical: "center",
       weight: 650,
@@ -104,7 +104,7 @@ function drawElementToCanvas(
       height: element.height,
     });
     drawCanvasText(context, element.text, element, element.style, {
-      align: "left",
+      align: cssTextAlign(element.style),
       padding: 0,
       vertical: "top",
       weight: 650,
@@ -115,7 +115,7 @@ function drawElementToCanvas(
   if (element.type === "shape") {
     drawShapeToCanvas(context, element);
     drawCanvasText(context, element.text, element, element.style, {
-      align: "center",
+      align: cssTextAlign(element.style),
       padding: 12,
       vertical: "center",
       weight: 650,
@@ -141,7 +141,7 @@ function drawElementToCanvas(
     if (element.text) {
       const labelRect = arrowLabelRect(element, start, end);
       const labelTextRect = canvasTextContentRect(context, element.text, labelRect, element.style, {
-        align: "center",
+        align: cssTextAlign(element.style),
         padding: 4,
         vertical: "center",
         weight: 650,
@@ -150,7 +150,7 @@ function drawElementToCanvas(
         fallbackFill: automaticArrowLabelFill,
       });
       drawCanvasText(context, element.text, labelRect, element.style, {
-        align: "center",
+        align: cssTextAlign(element.style),
         padding: 4,
         vertical: "center",
         weight: 650,
@@ -186,7 +186,7 @@ function drawElementToCanvas(
       height: Math.max(32, element.height - 16),
     },
     element.style,
-    { align: "left", padding: 0, vertical: "top", weight: 500 },
+    { align: cssTextAlign(element.style), padding: 0, vertical: "top", weight: 500 },
   );
 }
 
@@ -208,6 +208,7 @@ function drawShapeToCanvas(context: CanvasRenderingContext2D, element: ShapeElem
   tracePathCommands(context, decoration);
   context.strokeStyle = element.style.stroke;
   context.lineWidth = element.style.strokeWidth;
+  context.setLineDash(lineDash(element.style, element.style.strokeWidth));
   context.stroke();
   context.restore();
 }

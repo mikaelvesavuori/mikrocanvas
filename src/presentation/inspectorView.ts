@@ -21,9 +21,7 @@ export function renderInspector(
 
   const controls = inspectorControlState(selected, { textTargetId });
   const selectedArrows = selectedArrowElements(selected);
-  const selectedLines = selected.filter(
-    (element) => element.type === "arrow" || element.type === "draw",
-  );
+  const lineStyleElement = selected.find((element) => element.style);
   elements.editTextButton.hidden = !controls.editText;
   elements.selectionChip.hidden = !controls.editText;
   elements.primaryContextSeparator.hidden = !controls.primarySeparator;
@@ -64,7 +62,12 @@ export function renderInspector(
     "aria-pressed",
     String(first.style.fontStyle === "italic"),
   );
-  renderActiveStyleControls(first, selectedLines[0], selectedArrows[0]);
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-text-align]")) {
+    const active = button.dataset.textAlign === first.style.textAlign;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  renderActiveStyleControls(first, lineStyleElement, selectedArrows[0]);
 }
 
 function renderActiveStyleControls(

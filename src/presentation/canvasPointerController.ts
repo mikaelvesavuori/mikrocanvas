@@ -176,8 +176,8 @@ export class CanvasPointerController {
       return;
     }
 
-    if (activeTool === "arrow") {
-      this.beginArrowCreation(board, worldPoint, event.pointerId);
+    if (activeTool === "arrow" || activeTool === "line") {
+      this.beginArrowCreation(board, worldPoint, event.pointerId, activeTool);
       return;
     }
 
@@ -382,14 +382,19 @@ export class CanvasPointerController {
     this.options.render();
   }
 
-  private beginArrowCreation(board: DiagramBoard, worldPoint: Point, pointerId: number) {
+  private beginArrowCreation(
+    board: DiagramBoard,
+    worldPoint: Point,
+    pointerId: number,
+    tool: "arrow" | "line",
+  ) {
     this.options.setSelectedIds(new Set());
     const startTarget = getNearestConnectionTarget(board, worldPoint, this.options.geometry);
     const start = startTarget?.point ?? worldPoint;
-    const draft = this.options.commandService.createElement("arrow", start, {
+    const draft = this.options.commandService.createElement(tool, start, {
       size: { width: 1, height: 1 },
     }) as ArrowElement;
-    draft.route = this.options.getArrowRoute();
+    draft.route = tool === "line" ? "straight" : this.options.getArrowRoute();
     if (startTarget) {
       draft.startBinding = bindingFromTarget(startTarget);
     }
@@ -399,6 +404,7 @@ export class CanvasPointerController {
       startWorld: start,
       currentWorld: start,
       draft,
+      tool,
     };
     this.options.render();
   }
@@ -702,9 +708,13 @@ export class CanvasPointerController {
     }
 
     const snapTarget = current.snapTarget;
+    const fallbackEnd =
+      current.tool === "line"
+        ? { x: current.startWorld.x + 180, y: current.startWorld.y }
+        : { x: current.startWorld.x + 180, y: current.startWorld.y + 88 };
     const end =
       distance(current.startWorld, current.currentWorld) < 10 && !snapTarget
-        ? { x: current.startWorld.x + 180, y: current.startWorld.y + 88 }
+        ? fallbackEnd
         : current.currentWorld;
     const arrow = {
       ...current.draft,

@@ -32,6 +32,7 @@ const defaultElementSizes: Record<
   hand: { width: 0, height: 0 },
   sticky: { width: 180, height: 150 },
   text: { width: 220, height: 68 },
+  line: { width: 180, height: 0 },
   arrow: { width: 180, height: 90 },
   draw: { width: 0, height: 0 },
   comment: { width: 180, height: 96 },
@@ -47,6 +48,7 @@ export const palette = {
     fontSize: 18,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "center",
   },
   text: {
     fill: "transparent",
@@ -57,6 +59,7 @@ export const palette = {
     fontSize: 22,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "left",
   },
   blue: {
     fill: "#dbeafe",
@@ -67,6 +70,7 @@ export const palette = {
     fontSize: 17,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "center",
   },
   mint: {
     fill: "#d1fae5",
@@ -77,6 +81,7 @@ export const palette = {
     fontSize: 17,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "center",
   },
   rose: {
     fill: "#ffe4e6",
@@ -87,6 +92,7 @@ export const palette = {
     fontSize: 17,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "center",
   },
   ink: {
     fill: "transparent",
@@ -97,6 +103,7 @@ export const palette = {
     fontSize: 16,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "center",
   },
   comment: {
     fill: "#ffffff",
@@ -107,6 +114,7 @@ export const palette = {
     fontSize: 14,
     fontWeight: "normal",
     fontStyle: "normal",
+    textAlign: "left",
   },
 } satisfies Record<string, ElementStyle>;
 
@@ -154,7 +162,7 @@ export class DiagramCommandService {
       return { ...base, type: "comment", text: options.text ?? "Comment" };
     }
 
-    if (tool === "arrow") {
+    if (tool === "arrow" || tool === "line") {
       const end = {
         x: base.x + size.width,
         y: base.y + size.height,
@@ -162,11 +170,12 @@ export class DiagramCommandService {
       return {
         ...base,
         type: "arrow",
-        width: Math.abs(end.x - base.x),
-        height: Math.abs(end.y - base.y),
+        width: Math.max(1, Math.abs(end.x - base.x)),
+        height: Math.max(1, Math.abs(end.y - base.y)),
         start: { x: base.x, y: base.y },
         end,
-        arrowHead: "end",
+        arrowHead: tool === "line" ? "none" : "end",
+        route: "straight",
         text: options.text ?? "",
       };
     }
@@ -546,7 +555,7 @@ export class DiagramCommandService {
       return palette.comment;
     }
 
-    if (tool === "arrow" || tool === "draw") {
+    if (tool === "arrow" || tool === "line" || tool === "draw") {
       return palette.ink;
     }
 
@@ -620,18 +629,25 @@ export class DiagramCommandService {
 
     return {
       ...element,
-      style: this.normalizeStyle(element.style),
+      style: this.normalizeStyle(
+        element.style,
+        element.type === "text" || element.type === "comment" ? "left" : "center",
+      ),
       width: Math.max(minimumElementSize, element.width),
       height: Math.max(minimumElementSize, element.height),
     };
   }
 
-  private normalizeStyle(style: ElementStyle): ElementStyle {
+  private normalizeStyle(
+    style: ElementStyle,
+    textAlign: ElementStyle["textAlign"] = "center",
+  ): ElementStyle {
     return {
       ...style,
       strokeStyle: style.strokeStyle ?? "solid",
       fontWeight: style.fontWeight === "bold" ? "bold" : "normal",
       fontStyle: style.fontStyle === "italic" ? "italic" : "normal",
+      textAlign: normalizeTextAlign(style.textAlign, textAlign),
     };
   }
 
@@ -729,6 +745,15 @@ function normalizeArrowHead(arrowHead: ArrowHead | undefined): ArrowHead {
     arrowHead === "both"
     ? arrowHead
     : "end";
+}
+
+function normalizeTextAlign(
+  textAlign: ElementStyle["textAlign"] | undefined,
+  fallback: ElementStyle["textAlign"],
+): ElementStyle["textAlign"] {
+  return textAlign === "left" || textAlign === "center" || textAlign === "right"
+    ? textAlign
+    : fallback;
 }
 
 function isLockOnlyPatch(patch: Partial<DiagramElement>) {

@@ -104,6 +104,14 @@ function toolCommands(setTool: (tool: DiagramTool) => void): CommandAction[] {
       tool: "arrow",
     },
     {
+      detail: "Draw a straight line without arrowheads",
+      id: "tool-line",
+      keywords: "connector stroke edge",
+      shortcut: "L",
+      title: "Line tool",
+      tool: "line",
+    },
+    {
       detail: "Draw a freehand line",
       id: "tool-pen",
       keywords: "draw freehand pencil",

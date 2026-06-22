@@ -1,4 +1,4 @@
-import type { ArrowHead, DiagramElement, DiagramTool } from "../interfaces/index.js";
+import type { ArrowHead, DiagramElement, DiagramTool, ElementStyle } from "../interfaces/index.js";
 import { isShapeTool } from "../shared/index.js";
 import { queryElement } from "./dom.js";
 
@@ -68,6 +68,13 @@ export function createDocumentClickHandler(options: DocumentClickControllerOptio
       return;
     }
 
+    const textAlignButton = target?.closest<HTMLButtonElement>("[data-text-align]");
+    if (isTextAlign(textAlignButton?.dataset.textAlign)) {
+      options.applyColorPatch("textAlign", textAlignButton.dataset.textAlign);
+      closeInspectorMenus();
+      return;
+    }
+
     const arrowHeadButton = target?.closest<HTMLButtonElement>("[data-arrow-head]");
     if (isArrowHead(arrowHeadButton?.dataset.arrowHead)) {
       options.applyArrowHead(arrowHeadButton.dataset.arrowHead);
@@ -87,6 +94,10 @@ export function createDocumentClickHandler(options: DocumentClickControllerOptio
 
 function isArrowHead(value: string | undefined): value is ArrowHead {
   return value === "none" || value === "start" || value === "end" || value === "both";
+}
+
+function isTextAlign(value: string | undefined): value is ElementStyle["textAlign"] {
+  return value === "left" || value === "center" || value === "right";
 }
 
 function closeOtherInspectorMenus(activeMenu: HTMLElement | null | undefined) {

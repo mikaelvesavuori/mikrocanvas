@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, realpathSync, statSync } from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -103,7 +103,7 @@ export class AppServer {
         return;
       }
 
-      if (request.method === "GET" && !url.pathname.startsWith("/api/")) {
+      if (request.method === "GET" && !url.pathname.startsWith("/api/") && !extname(url.pathname)) {
         const served = serveStatic(this.options.staticRoot, "/", response);
         if (served) {
           return;
@@ -117,9 +117,8 @@ export class AppServer {
         return;
       }
 
-      sendJson(response, 500, {
-        error: error instanceof Error ? error.message : "Unexpected server error.",
-      });
+      console.error("Unhandled request error:", error);
+      sendJson(response, 500, { error: "Internal server error." });
     }
   }
 
@@ -300,6 +299,11 @@ function createBoardHeaders(snapshot: BoardSnapshot): Record<string, string> {
   };
 }
 
+const securityHeaders: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
 function sendJson(
   response: ServerResponse,
   statusCode: number,
@@ -311,6 +315,7 @@ function sendJson(
     "Cache-Control": "no-store",
     "Content-Length": Buffer.byteLength(json),
     "Content-Type": "application/json; charset=utf-8",
+    ...securityHeaders,
     ...headers,
   });
   response.end(json);
@@ -373,15 +378,14 @@ function secureEqual(left: string, right: string): boolean {
 
 function serveStatic(root: string, requestPath: string, response: ServerResponse): boolean {
   const safePath = requestPath === "/" ? "/index.html" : requestPath;
-  const filePath = normalize(join(root, safePath));
   const normalizedRoot = normalize(root);
+  const filePath = normalize(join(normalizedRoot, safePath));
   const relativePath = relative(normalizedRoot, filePath);
 
   if (
     relativePath.startsWith("..") ||
     relativePath === "" ||
-    !existsSync(filePath) ||
-    !statSync(filePath).isFile()
+    !isFileWithinRoot(normalizedRoot, filePath)
   ) {
     return false;
   }
@@ -389,9 +393,21 @@ function serveStatic(root: string, requestPath: string, response: ServerResponse
   response.writeHead(200, {
     "Cache-Control": staticCacheControl(filePath),
     "Content-Type": contentType(filePath),
+    ...securityHeaders,
   });
   createReadStream(filePath).pipe(response);
   return true;
+}
+
+function isFileWithinRoot(root: string, filePath: string): boolean {
+  try {
+    const realRoot = realpathSync(root);
+    const realFile = realpathSync(filePath);
+    const relativePath = relative(realRoot, realFile);
+    return !relativePath.startsWith("..") && relativePath !== "" && statSync(realFile).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function staticCacheControl(_filePath: string): string {

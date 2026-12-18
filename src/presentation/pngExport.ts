@@ -1,13 +1,17 @@
 import type {
   ArrowElement,
-  ArrowHead,
   DiagramBoard,
   DiagramElement,
   Point,
   Rect,
   ShapeElement,
 } from "../interfaces/index.js";
-import { distance } from "../shared/index.js";
+import {
+  distance,
+  hasArrowHead,
+  nextDistinctPoint,
+  previousDistinctPoint,
+} from "../shared/index.js";
 import {
   arrowLabelRect,
   arrowPathOptions,
@@ -342,28 +346,6 @@ function tracePolylinePath(context: CanvasRenderingContext2D, points: Point[], r
   }
 }
 
-function previousDistinctPoint(points: Point[], end: Point) {
-  for (let index = points.length - 2; index >= 0; index -= 1) {
-    const point = points[index];
-    if (point && distance(point, end) > 0.5) {
-      return point;
-    }
-  }
-
-  return null;
-}
-
-function nextDistinctPoint(points: Point[], start: Point) {
-  for (let index = 1; index < points.length; index += 1) {
-    const point = points[index];
-    if (point && distance(point, start) > 0.5) {
-      return point;
-    }
-  }
-
-  return null;
-}
-
 function drawArrowHeads(
   context: CanvasRenderingContext2D,
   arrow: ArrowElement,
@@ -385,10 +367,6 @@ function drawArrowHeads(
   if (previous && hasArrowHead(arrowHead, "end")) {
     drawArrowHead(context, previous, end, arrow.style.stroke, size);
   }
-}
-
-function hasArrowHead(arrowHead: ArrowHead, endpoint: "start" | "end") {
-  return arrowHead === "both" || arrowHead === endpoint;
 }
 
 function drawArrowHead(

@@ -65,11 +65,19 @@ function readConfigFile(path: string): Partial<MikroCanvasConfig> {
     return {};
   }
 
+  let parsed: unknown;
   try {
-    return JSON.parse(readFileSync(path, "utf8")) as Partial<MikroCanvasConfig>;
-  } catch {
-    return {};
+    parsed = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not parse config file "${path}": ${detail}`);
   }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Config file "${path}" must contain a JSON object.`);
+  }
+
+  return parsed as Partial<MikroCanvasConfig>;
 }
 
 function readEnvOverrides(): Partial<MikroCanvasConfig> {

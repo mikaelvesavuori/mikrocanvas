@@ -24,6 +24,7 @@ import {
 import { Board } from "../entities/index.js";
 
 const minimumElementSize = 28;
+const elementTypes = new Set(["sticky", "text", "shape", "arrow", "draw", "comment"]);
 const defaultElementSizes: Record<
   Exclude<DiagramTool, ShapeTool>,
   { width: number; height: number }
@@ -531,14 +532,33 @@ export class DiagramCommandService {
   }
 
   normalizeBoard(board: DiagramBoard): DiagramBoard {
+    const source = board && typeof board === "object" ? board : ({} as DiagramBoard);
+    const viewport =
+      source.viewport && typeof source.viewport === "object"
+        ? source.viewport
+        : Board.defaultViewport();
+    const elements = Array.isArray(source.elements) ? source.elements : [];
+
     return {
-      ...board,
+      ...source,
+      id: nonEmptyString(source.id) ? source.id : createId("board"),
+      title: nonEmptyString(source.title) ? source.title : "Untitled board",
+      createdAt: typeof source.createdAt === "string" ? source.createdAt : nowIso(),
+      updatedAt: typeof source.updatedAt === "string" ? source.updatedAt : nowIso(),
       viewport: {
-        ...Board.defaultViewport(),
-        ...board.viewport,
-        gridVisible: board.viewport.gridVisible !== false,
+        x: finiteNumber(viewport.x, 0),
+        y: finiteNumber(viewport.y, 0),
+        zoom: clampNumber(viewport.zoom, 1, 0.18, 3.2),
+        gridVisible: viewport.gridVisible !== false,
       },
-      elements: board.elements.map((element) => this.normalizeElement(element)),
+      elements: elements
+        .filter(
+          (element): element is DiagramElement =>
+            Boolean(element) &&
+            typeof element === "object" &&
+            elementTypes.has((element as DiagramElement).type),
+        )
+        .map((element) => this.normalizeElement(element)),
     };
   }
 
@@ -597,28 +617,49 @@ export class DiagramCommandService {
   }
 
   private normalizeElement<T extends DiagramElement>(element: T): T {
+    const base = {
+      id: nonEmptyString(element.id) ? element.id : createId("el"),
+      rotation: finiteNumber(element.rotation, 0),
+      createdAt: typeof element.createdAt === "string" ? element.createdAt : nowIso(),
+      updatedAt: typeof element.updatedAt === "string" ? element.updatedAt : nowIso(),
+    };
+
     if (element.type === "arrow") {
       const arrow = element as ArrowElement;
+      const start = sanitizePoint(arrow.start, { x: 0, y: 0 });
+      const end = sanitizePoint(arrow.end, { x: 100, y: 100 });
       return {
         ...arrow,
+        ...base,
+        start,
+        end,
+        bend: arrow.bend === undefined ? undefined : sanitizePoint(arrow.bend, start),
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        width: Math.max(1, Math.abs(end.x - start.x)),
+        height: Math.max(1, Math.abs(end.y - start.y)),
         style: this.normalizeStyle(arrow.style),
-        x: Math.min(arrow.start.x, arrow.end.x),
-        y: Math.min(arrow.start.y, arrow.end.y),
-        width: Math.max(1, Math.abs(arrow.end.x - arrow.start.x)),
-        height: Math.max(1, Math.abs(arrow.end.y - arrow.start.y)),
         arrowHead: normalizeArrowHead(arrow.arrowHead),
         labelPosition:
           arrow.labelPosition === undefined
             ? undefined
-            : Math.max(0, Math.min(1, arrow.labelPosition)),
+            : clampNumber(arrow.labelPosition, 0.5, 0, 1),
+        text: stringValue(arrow.text),
       } as T;
     }
 
     if (element.type === "draw") {
       const draw = element as DrawElement;
-      const bounds = rectFromPoints(draw.points);
+      const rawPoints = Array.isArray(draw.points) ? draw.points : [];
+      const points = rawPoints
+        .map((point) => sanitizePoint(point, null))
+        .filter((point): point is Point => point !== null);
+      const safePoints = points.length > 0 ? points : [{ x: 0, y: 0 }];
+      const bounds = rectFromPoints(safePoints);
       return {
         ...draw,
+        ...base,
+        points: safePoints,
         style: this.normalizeStyle(draw.style),
         x: bounds.x,
         y: bounds.y,
@@ -627,27 +668,49 @@ export class DiagramCommandService {
       } as T;
     }
 
+    const width = finiteNumber(element.width, minimumElementSize);
+    const height = finiteNumber(element.height, minimumElementSize);
+
     return {
       ...element,
+      ...base,
+      x: finiteNumber(element.x, 0),
+      y: finiteNumber(element.y, 0),
       style: this.normalizeStyle(
         element.style,
         element.type === "text" || element.type === "comment" ? "left" : "center",
       ),
-      width: Math.max(minimumElementSize, element.width),
-      height: Math.max(minimumElementSize, element.height),
-    };
+      width: Math.max(minimumElementSize, width),
+      height: Math.max(minimumElementSize, height),
+      ...("shape" in element
+        ? {
+            shape: isShapeTool((element as DiagramElement & { shape: string }).shape)
+              ? (element as DiagramElement & { shape: ShapeTool }).shape
+              : "rectangle",
+          }
+        : {}),
+      ...("text" in element
+        ? { text: stringValue((element as DiagramElement & { text: unknown }).text) }
+        : {}),
+    } as T;
   }
 
   private normalizeStyle(
     style: ElementStyle,
     textAlign: ElementStyle["textAlign"] = "center",
   ): ElementStyle {
+    const source = style && typeof style === "object" ? style : ({} as ElementStyle);
     return {
-      ...style,
-      strokeStyle: style.strokeStyle ?? "solid",
-      fontWeight: style.fontWeight === "bold" ? "bold" : "normal",
-      fontStyle: style.fontStyle === "italic" ? "italic" : "normal",
-      textAlign: normalizeTextAlign(style.textAlign, textAlign),
+      ...source,
+      fill: stringValue(source.fill, "#ffffff"),
+      stroke: stringValue(source.stroke, "#1f2937"),
+      text: stringValue(source.text, "#1f2937"),
+      strokeWidth: clampNumber(source.strokeWidth, 2, 0, 100),
+      fontSize: clampNumber(source.fontSize, 18, 6, 200),
+      strokeStyle: source.strokeStyle ?? "solid",
+      fontWeight: source.fontWeight === "bold" ? "bold" : "normal",
+      fontStyle: source.fontStyle === "italic" ? "italic" : "normal",
+      textAlign: normalizeTextAlign(source.textAlign, textAlign),
     };
   }
 
@@ -736,6 +799,40 @@ export class DiagramCommandService {
       return this.normalizeElement(next);
     });
   }
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function stringValue(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : String(value ?? fallback);
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+  const num = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, finiteNumber(value, fallback)));
+}
+
+function sanitizePoint(value: unknown, fallback: Point): Point;
+function sanitizePoint(value: unknown, fallback: null): Point | null;
+function sanitizePoint(value: unknown, fallback: Point | null): Point | null {
+  if (!value || typeof value !== "object") {
+    return fallback ? { ...fallback } : null;
+  }
+
+  const point = value as Partial<Point>;
+  const x = finiteNumber(point.x, NaN);
+  const y = finiteNumber(point.y, NaN);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return fallback ? { ...fallback } : null;
+  }
+
+  return { x, y };
 }
 
 function normalizeArrowHead(arrowHead: ArrowHead | undefined): ArrowHead {

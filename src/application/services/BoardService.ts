@@ -108,7 +108,16 @@ export class BoardService {
   }
 
   async loadBoardSnapshot(board: DiagramBoard) {
-    this.activeBoard = this.commandService.normalizeBoard(clone(board));
+    // Mint a fresh local identity so opening a shared link never overwrites a
+    // local board and re-publishing creates a new snapshot instead of taking
+    // over the publisher's one.
+    const now = nowIso();
+    this.activeBoard = this.commandService.normalizeBoard({
+      ...clone(board),
+      id: Board.create().id,
+      createdAt: now,
+      updatedAt: now,
+    });
     this.past = [];
     this.future = [];
     await this.persistActiveBoard();
@@ -226,7 +235,7 @@ export class BoardService {
     const previous = this.activeBoard ? Board.clone(this.activeBoard) : null;
     this.activeBoard = this.commandService.normalizeBoard(Board.touch(board));
 
-    if (history && previous && JSON.stringify(previous) !== JSON.stringify(this.activeBoard)) {
+    if (history && previous && !boardsEqualIgnoringTimestamps(previous, this.activeBoard)) {
       this.past.push(previous);
       this.future = [];
     }
@@ -243,7 +252,7 @@ export class BoardService {
       return;
     }
 
-    if (JSON.stringify(previous) === JSON.stringify(this.activeBoard)) {
+    if (boardsEqualIgnoringTimestamps(previous, this.activeBoard)) {
       return;
     }
 
@@ -387,4 +396,16 @@ export class BoardService {
       listener(state);
     }
   }
+}
+
+function boardsEqualIgnoringTimestamps(a: DiagramBoard, b: DiagramBoard): boolean {
+  return JSON.stringify(stripTimestamps(a)) === JSON.stringify(stripTimestamps(b));
+}
+
+function stripTimestamps(board: DiagramBoard) {
+  const { updatedAt: _updatedAt, ...rest } = board;
+  return {
+    ...rest,
+    elements: board.elements.map(({ updatedAt: _elementUpdatedAt, ...element }) => element),
+  };
 }

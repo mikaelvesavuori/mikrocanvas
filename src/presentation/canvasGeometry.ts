@@ -8,7 +8,16 @@ import type {
   Point,
   Rect,
 } from "../interfaces/index.js";
-import { clamp, distance } from "../shared/index.js";
+import {
+  clamp,
+  directionForAnchor,
+  distance,
+  distanceToSegment,
+  pointInRect,
+  polylineLength,
+  projectPointToSegment,
+  rectFromPoints,
+} from "../shared/index.js";
 import type { ConnectionTarget } from "./interaction.js";
 
 export type GeometryContext = {
@@ -228,22 +237,6 @@ function routeViaBend(start: Point, bend: Point, end: Point) {
   return [{ x: bend.x, y: start.y }, bend, { x: end.x, y: bend.y }];
 }
 
-function directionForAnchor(anchor: ArrowAnchor): Point {
-  if (anchor === "top") {
-    return { x: 0, y: -1 };
-  }
-
-  if (anchor === "right") {
-    return { x: 1, y: 0 };
-  }
-
-  if (anchor === "bottom") {
-    return { x: 0, y: 1 };
-  }
-
-  return { x: -1, y: 0 };
-}
-
 function elbowStubLength(start: Point, end: Point) {
   return Math.min(48, Math.max(20, distance(start, end) * 0.18));
 }
@@ -351,55 +344,30 @@ export function pointAtPolylinePosition(points: Point[], position: number): Poin
   return points.at(-1) ?? first;
 }
 
-export function polylineLength(points: Point[]) {
-  return points
-    .slice(1)
-    .reduce((total, point, index) => total + distance(points[index] ?? point, point), 0);
-}
-
-export function projectPointToSegment(point: Point, start: Point, end: Point) {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const lengthSquared = dx * dx + dy * dy;
-  const t =
-    lengthSquared === 0
-      ? 0
-      : clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared, 0, 1);
-  return {
-    t,
-    point: {
-      x: start.x + dx * t,
-      y: start.y + dy * t,
-    },
-  };
-}
-
 export function rectForPoints(points: Point[]): Rect {
-  if (points.length === 0) {
-    return { x: 0, y: 0, width: 1, height: 1 };
-  }
-
-  const minX = Math.min(...points.map((point) => point.x));
-  const minY = Math.min(...points.map((point) => point.y));
-  const maxX = Math.max(...points.map((point) => point.x));
-  const maxY = Math.max(...points.map((point) => point.y));
-  return {
-    x: minX,
-    y: minY,
-    width: Math.max(1, maxX - minX),
-    height: Math.max(1, maxY - minY),
-  };
+  return rectFromPoints(points);
 }
 
 export function boardBounds(
   board: DiagramBoard,
   context: Pick<GeometryContext, "getElementBounds">,
 ): Rect {
-  const bounds = board.elements.map((element) => context.getElementBounds(element));
-  const minX = Math.min(...bounds.map((rect) => rect.x));
-  const minY = Math.min(...bounds.map((rect) => rect.y));
-  const maxX = Math.max(...bounds.map((rect) => rect.x + rect.width));
-  const maxY = Math.max(...bounds.map((rect) => rect.y + rect.height));
+  if (board.elements.length === 0) {
+    return { x: 0, y: 0, width: 1, height: 1 };
+  }
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const element of board.elements) {
+    const rect = context.getElementBounds(element);
+    if (rect.x < minX) minX = rect.x;
+    if (rect.y < minY) minY = rect.y;
+    if (rect.x + rect.width > maxX) maxX = rect.x + rect.width;
+    if (rect.y + rect.height > maxY) maxY = rect.y + rect.height;
+  }
+
   return {
     x: minX,
     y: minY,
@@ -469,27 +437,19 @@ function distanceToPolyline(point: Point, points: Point[]) {
     return distance(point, points[0] ?? point);
   }
 
-  return Math.min(
-    ...points
-      .slice(1)
-      .map((segmentEnd, index) =>
-        distanceToSegment(point, points[index] ?? segmentEnd, segmentEnd),
-      ),
-  );
-}
-
-function distanceToSegment(point: Point, start: Point, end: Point) {
-  const projection = projectPointToSegment(point, start, end);
-  return distance(point, projection.point);
-}
-
-function pointInRect(point: Point, rect: Rect) {
-  return (
-    point.x >= rect.x &&
-    point.x <= rect.x + rect.width &&
-    point.y >= rect.y &&
-    point.y <= rect.y + rect.height
-  );
+  let minDistance = Number.POSITIVE_INFINITY;
+  for (let index = 1; index < points.length; index += 1) {
+    const segmentStart = points[index - 1];
+    const segmentEnd = points[index];
+    if (!segmentStart || !segmentEnd) {
+      continue;
+    }
+    const segmentDistance = distanceToSegment(point, segmentStart, segmentEnd);
+    if (segmentDistance < minDistance) {
+      minDistance = segmentDistance;
+    }
+  }
+  return minDistance;
 }
 
 function pointNearRect(point: Point, rect: Rect, radius: number) {

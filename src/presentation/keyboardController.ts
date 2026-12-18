@@ -16,6 +16,7 @@ type KeyboardControllerOptions = {
   redo: () => Promise<void>;
   duplicateSelection: () => void;
   deleteSelection: () => void;
+  clearSelection: () => void;
   canEditSelection: () => boolean;
   editSelectedText: () => void;
   zoomIn: () => void;
@@ -61,6 +62,17 @@ export function createKeyboardHandler(options: KeyboardControllerOptions) {
     if (event.key === "Escape" && options.isExportMenuOpen()) {
       event.preventDefault();
       options.closeExportMenu();
+      return;
+    }
+
+    if (event.key === "Escape") {
+      if (options.isCommandPaletteOpen()) {
+        // The palette closes itself from its own input handler.
+        return;
+      }
+      event.preventDefault();
+      options.clearSelection();
+      options.render();
       return;
     }
 

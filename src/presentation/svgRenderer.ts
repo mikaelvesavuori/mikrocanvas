@@ -1,13 +1,17 @@
 import type {
   ArrowElement,
-  ArrowHead,
   DiagramBoard,
   DiagramElement,
   Point,
   Rect,
   ShapeElement,
 } from "../interfaces/index.js";
-import { distance, normalizeRect } from "../shared/index.js";
+import {
+  hasArrowHead,
+  nextDistinctPoint,
+  normalizeRect,
+  previousDistinctPoint,
+} from "../shared/index.js";
 import {
   arrowLabelRect,
   arrowPath,
@@ -386,10 +390,6 @@ function renderArrowHeads(
   return `${startHead}${endHead}`;
 }
 
-function hasArrowHead(arrowHead: ArrowHead, endpoint: "start" | "end") {
-  return arrowHead === "both" || arrowHead === endpoint;
-}
-
 function renderArrowHead(from: Point, to: Point, color: string, size: number) {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const wing = 0.58;
@@ -402,28 +402,6 @@ function renderArrowHead(from: Point, to: Point, color: string, size: number) {
     y: to.y - Math.sin(angle + wing) * size,
   };
   return `<path d="M ${to.x} ${to.y} L ${left.x} ${left.y} L ${right.x} ${right.y} Z" fill="${escapeAttr(color)}" />`;
-}
-
-function nextDistinctPoint(points: Point[], start: Point) {
-  for (let index = 1; index < points.length; index += 1) {
-    const point = points[index];
-    if (point && distance(point, start) > 0.5) {
-      return point;
-    }
-  }
-
-  return null;
-}
-
-function previousDistinctPoint(points: Point[], end: Point) {
-  for (let index = points.length - 2; index >= 0; index -= 1) {
-    const point = points[index];
-    if (point && distance(point, end) > 0.5) {
-      return point;
-    }
-  }
-
-  return null;
 }
 
 function pointsToString(points: Array<{ x: number; y: number }>) {

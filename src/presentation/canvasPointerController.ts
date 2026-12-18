@@ -10,9 +10,12 @@ import type {
   Point,
 } from "../interfaces/index.js";
 import {
+  directionForAnchor,
   distance,
+  distanceToSegment,
   isShapeTool,
   normalizeRect,
+  polylineLength,
   rectFromPoints,
   rectsIntersect,
 } from "../shared/index.js";
@@ -119,7 +122,7 @@ export class CanvasPointerController {
       return;
     }
 
-    this.options.stage.setPointerCapture(event.pointerId);
+    capturePointer(this.options.stage, event.pointerId);
 
     if (
       arrowLabelId &&
@@ -235,7 +238,7 @@ export class CanvasPointerController {
       return;
     }
 
-    this.options.stage.releasePointerCapture(event.pointerId);
+    releasePointer(this.options.stage, event.pointerId);
     this.options.stage.classList.remove("is-dragging", "is-panning");
     const current = this.currentInteraction;
     this.currentInteraction = null;
@@ -583,7 +586,7 @@ export class CanvasPointerController {
         continue;
       }
 
-      const segmentDistance = pointToSegmentDistance(point, from, to);
+      const segmentDistance = distanceToSegment(point, from, to);
       if (!best || segmentDistance < best.distance) {
         best = {
           bend: arrow.bend ?? inferredBendForSegment(from, to, orientation),
@@ -1013,7 +1016,7 @@ export class CanvasPointerController {
     let historyBoard = board;
     let dragIds = this.mutableIds(board, [...this.options.getSelectedIds()]);
     if (dragIds.length === 0) {
-      this.options.stage.releasePointerCapture(event.pointerId);
+      releasePointer(this.options.stage, event.pointerId);
       this.options.render();
       return;
     }
@@ -1021,7 +1024,7 @@ export class CanvasPointerController {
     if (event.altKey) {
       const duplicated = this.options.commandService.duplicateElements(board, dragIds);
       if (duplicated.ids.length === 0) {
-        this.options.stage.releasePointerCapture(event.pointerId);
+        releasePointer(this.options.stage, event.pointerId);
         this.options.render();
         return;
       }
@@ -1192,52 +1195,26 @@ function segmentOrientation(from: Point, to: Point): "horizontal" | "vertical" |
   return null;
 }
 
-function pointToSegmentDistance(point: Point, from: Point, to: Point) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared <= 0) {
-    return distance(point, from);
-  }
-
-  const t = Math.max(
-    0,
-    Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared),
-  );
-  return distance(point, {
-    x: from.x + t * dx,
-    y: from.y + t * dy,
-  });
-}
-
-function polylineLength(points: Point[]) {
-  let total = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    total += distance(points[index - 1], points[index]);
-  }
-  return total;
-}
-
-function directionForAnchor(anchor: ArrowAnchor): Point {
-  if (anchor === "top") {
-    return { x: 0, y: -1 };
-  }
-
-  if (anchor === "right") {
-    return { x: 1, y: 0 };
-  }
-
-  if (anchor === "bottom") {
-    return { x: 0, y: 1 };
-  }
-
-  return { x: -1, y: 0 };
-}
-
 function pointsEqual(a: Point, b: Point) {
   return Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
 }
 
 function bindingsEqual(a: ArrowBinding | undefined, b: ArrowBinding | undefined) {
   return a?.elementId === b?.elementId && a?.anchor === b?.anchor;
+}
+
+function capturePointer(stage: HTMLElement, pointerId: number) {
+  try {
+    stage.setPointerCapture(pointerId);
+  } catch {
+    // The browser may already have released or rejected this pointer.
+  }
+}
+
+function releasePointer(stage: HTMLElement, pointerId: number) {
+  try {
+    stage.releasePointerCapture(pointerId);
+  } catch {
+    // The browser may already have released capture (for example after pointercancel).
+  }
 }

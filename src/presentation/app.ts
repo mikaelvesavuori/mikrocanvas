@@ -143,6 +143,7 @@ const handleKeyboard = createKeyboardHandler({
   redo: () => boardService.redo(),
   duplicateSelection,
   deleteSelection,
+  clearSelection,
   canEditSelection: () => selectedIds.size === 1,
   editSelectedText,
   zoomIn: () => viewportController.zoomAtCenter(1.15),
@@ -887,6 +888,7 @@ async function loadInitialBoardSnapshot() {
     }
 
     await boardService.loadBoardSnapshot(board);
+    clearSharedBoardUrl();
     viewportController.fitToContent({ allowZoomIn: false });
     showToast("Snapshot loaded locally");
   } catch {

@@ -104,7 +104,10 @@ function interactionRenderKey(interaction: Interaction | null) {
   }
 
   if (interaction.kind === "draw") {
-    return `draw:${interaction.points.map((point) => `${point.x},${point.y}`).join(";")}`;
+    // Points only ever grow during a stroke, so length + the latest point are
+    // enough to invalidate the render key without O(n²) string building.
+    const last = interaction.points.at(-1);
+    return `draw:${interaction.points.length}:${last ? `${Math.round(last.x)},${Math.round(last.y)}` : "none"}`;
   }
 
   if (interaction.kind === "arrowHandle") {

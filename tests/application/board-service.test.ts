@@ -82,7 +82,7 @@ describe("BoardService", () => {
     );
   });
 
-  it("loads published snapshots into local storage", async () => {
+  it("loads published snapshots into local storage with a fresh local id", async () => {
     const repository = new MemoryBoardRepository();
     const snapshot = Board.create("Published snapshot", "2026-01-01T00:01:00.000Z");
 
@@ -90,9 +90,14 @@ describe("BoardService", () => {
     await service.boot();
     await service.loadBoardSnapshot(snapshot);
 
-    expect(service.getState().activeBoard?.id).toBe(snapshot.id);
+    // A fresh local id is minted so opening a shared link never overwrites a
+    // local board and re-publishing creates a new snapshot.
+    expect(service.getState().activeBoard?.id).not.toBe(snapshot.id);
     expect(service.getState().activeBoard?.title).toBe("Published snapshot");
-    expect(repository.storedBoard(snapshot.id)?.title).toBe("Published snapshot");
+    expect(repository.storedBoard(snapshot.id)).toBeNull();
+    expect(repository.storedBoard(service.getState().activeBoard?.id ?? "")?.title).toBe(
+      "Published snapshot",
+    );
   });
 
   it("tracks undo and redo for committed board edits", async () => {

@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
-import { getConfig, validateConfig } from "./config.js";
+import { getConfig, type MikroCanvasConfig, validateConfig } from "./config.js";
 import { MikroCanvasDatabase } from "./database/MikroCanvasDatabase.js";
 import { AppServer } from "./http/AppServer.js";
 
-const config = getConfig();
+const config = loadConfig();
 const validation = validateConfig(config);
 
 if (!validation.success) {
@@ -47,4 +47,13 @@ async function shutdown() {
 function getArgumentValue(name: string): string | null {
   const index = process.argv.indexOf(name);
   return index >= 0 ? (process.argv[index + 1] ?? null) : null;
+}
+
+function loadConfig(): MikroCanvasConfig {
+  try {
+    return getConfig();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
 }

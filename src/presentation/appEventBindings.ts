@@ -230,9 +230,12 @@ function bindInspectorEvents({
   elements.textColorInput.addEventListener("change", () =>
     applyStylePatch({ text: elements.textColorInput.value }),
   );
-  elements.fontSizeInput.addEventListener("change", () =>
-    applyStylePatch({ fontSize: Number(elements.fontSizeInput.value) }),
-  );
+  elements.fontSizeInput.addEventListener("change", () => {
+    const fontSize = Number(elements.fontSizeInput.value);
+    if (Number.isFinite(fontSize)) {
+      applyStylePatch({ fontSize });
+    }
+  });
   elements.boldTextButton.addEventListener("click", toggleBoldText);
   elements.italicTextButton.addEventListener("click", toggleItalicText);
   elements.inlineEditor.addEventListener("blur", () => inlineEditor.close(true));

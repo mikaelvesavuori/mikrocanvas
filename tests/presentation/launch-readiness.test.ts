@@ -10,7 +10,7 @@ describe("launch readiness assets", () => {
       version?: string;
     };
 
-    expect(packageJson.version).toBe("1.0.3");
+    expect(packageJson.version).toBe("1.1.0");
     expect(packageJson.repository).toBeTruthy();
     expect(packageJson.bugs).toBeTruthy();
     expect(packageJson.homepage).toContain("mikrocanvas");
